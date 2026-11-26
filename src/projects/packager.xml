@@ -470,6 +470,50 @@ SCSS Compile Failed
         </if>
     </target>
 
+    <target name="compile-less-file" hidden="true">
+        <available property="less.file.exists" file="${less.file.source}" type="file" value="1"/>
+        <if>
+            <equals arg1="${less.file.exists}" arg2="1"/>
+            <then>
+                <if>
+                    <isset property="less.destination"/>
+                    <then>
+                        <basename file="${less.file.base}" property="less.file.name"/>
+                        <property name="less.file.destination" value="${less.destination}/${less.file.name}"/>
+                    </then>
+                    <else>
+                        <property name="less.file.destination" value="${project.source.path}/${less.file.base}"/>
+                    </else>
+                </if>
+
+            </then>
+            <else>
+                <echo message="${less.file.source}: Does not exist"/>
+                <fail>-
+${less.file.source}: Does not exist
+                </fail>
+            </else>
+        </if>
+
+        <exec executable="lessc" returnProperty="less.result" outputProperty="less.output" escape="true">
+            <arg line="--no-color ${less.options} ${less.file.source} ${less.file.destination}"/>
+        </exec>
+        <if>
+            <equals arg1="${less.result}" arg2="0"/>
+            <then>
+                <echo message="${less.file.base} [OK]" level="info"/>
+            </then>
+            <else>
+                <echo level="info">-
+                    "${less.file.base} [ERROR]${line.separator}${less.output}${line.separator}${line.separator}
+                </echo>
+                <fail>-
+LESS Compile Failed
+                </fail>
+            </else>
+        </if>
+    </target>
+
     <target name="pre-build" description="Compile and minify designated files">
         <!-- SCSS compiling -->
         <if>
@@ -508,6 +552,47 @@ ${scss.test}
                 <foreach target="compile-scss-file" absparam="scss.file.source" param="scss.file.base" inheritall="true">
                     <mapper type="glob" from="*.scss" to="*.css"/>
                     <filelist dir="${project.source.path}" files="${manifest.alledia.scss.file}"/>
+                </foreach>
+            </then>
+        </if>
+
+        <!-- LESS compiling -->
+        <if>
+            <isset property="manifest.alledia.less.file"/>
+            <then>
+                <trycatch>
+                    <try>
+                        <exec executable="lessc" outputProperty="less.test" checkreturn="true">
+                            <arg value="--version"/>
+                        </exec>
+                    </try>
+                    <catch>
+                        <fail>-
+lessc command is not available for compiling less files:
+${less.test}
+                        </fail>
+                    </catch>
+                </trycatch>
+                <if>
+                    <isset property="manifest.alledia.less.destination"/>
+                    <then>
+                        <property name="less.destination" value="${project.source.path}/${manifest.alledia.less.destination}"/>
+                        <mkdir dir="${less.destination}"/>
+                    </then>
+                </if>
+                <if>
+                    <equals arg1="${manifest.alledia.less.style}" arg2="expanded"/>
+                    <then>
+                        <property name="less.options" value=""/>
+                    </then>
+                    <else>
+                        <property name="less.options" value="--compress"/>
+                    </else>
+                </if>
+                <!-- inheritall passes less.options and less.destination to the target -->
+                <foreach target="compile-less-file" absparam="less.file.source" param="less.file.base" inheritall="true">
+                    <mapper type="glob" from="*.less" to="*.css"/>
+                    <filelist dir="${project.source.path}" files="${manifest.alledia.less.file}"/>
                 </foreach>
             </then>
         </if>

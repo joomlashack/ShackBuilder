@@ -27,7 +27,7 @@ namespace ShackBuilder\Tests\Integration;
 use ShackBuilder\Tests\Support\PhingTestCase;
 
 /**
- * Minifying and SCSS compiling, run by pre-build and by every build
+ * Minifying and SCSS/LESS compiling, run by pre-build and by every build
  */
 class PreBuildTest extends PhingTestCase
 {
@@ -46,6 +46,14 @@ JS;
 }
 
 SCSS;
+
+    protected const LESS = <<<LESS
+@color: #336699;
+.foo {
+    .bar { color: @color; }
+}
+
+LESS;
 
     public function testPreBuildMinifiesWithoutPackaging()
     {
@@ -228,16 +236,142 @@ XML,
         $this->assertBuildFailed($result, 'SCSS Compile Failed');
     }
 
+    public function testLessNeedsLessc()
+    {
+        $path = $this->createExtension('Foo', [
+            'alledia' => '<less><file>media/css/style.less</file></less>',
+            'files'   => ['src/media/css/style.less' => static::LESS],
+        ]);
+
+        // The default test PATH leaves out node_modules and wherever else lessc is installed
+        $result = $this->runPhing($path, ['pre-build']);
+
+        $this->assertBuildFailed($result, 'lessc command is not available');
+    }
+
+    public function testLessIsCompiled()
+    {
+        $this->requireLessc();
+
+        $path = $this->createExtension('Foo', [
+            'alledia' => '<less><file>media/css/style.less</file></less>',
+            'files'   => ['src/media/css/style.less' => static::LESS],
+        ]);
+
+        $result = $this->runPhing($path, ['pre-build'], '', true);
+
+        $this->assertBuildSucceeded($result);
+        $this->assertSame('.foo .bar{color:#336699}', trim($this->readFile($path . '/src/media/css/style.css')));
+        $this->assertDirectoryDoesNotExist($path . '/packages');
+    }
+
+    public function testLessStyleAndDestination()
+    {
+        $this->requireLessc();
+
+        $path = $this->createExtension('Foo', [
+            'alledia' => <<<XML
+        <less destination="media/css" style="expanded">
+            <file>less/style.less</file>
+        </less>
+XML,
+            'files'   => ['src/less/style.less' => static::LESS],
+        ]);
+
+        $result = $this->runPhing($path, ['pre-build'], '', true);
+
+        $this->assertBuildSucceeded($result);
+        $this->assertSame(
+            ".foo .bar {\n  color: #336699;\n}",
+            trim($this->readFile($path . '/src/media/css/style.css'))
+        );
+        $this->assertFileDoesNotExist($path . '/src/less/style.css');
+    }
+
+    public function testSeveralLessFiles()
+    {
+        $this->requireLessc();
+
+        $path = $this->createExtension('Foo', [
+            'alledia' => <<<XML
+        <less>
+            <file>media/css/one.less</file>
+            <file>media/css/two.less</file>
+        </less>
+XML,
+            'files'   => [
+                'src/media/css/one.less'  => '.one { color: red; }',
+                'src/media/css/two.less'  => '@import "vars"; .two { color: @blue; }',
+                'src/media/css/vars.less' => '@blue: blue;',
+            ],
+        ]);
+
+        $result = $this->runPhing($path, ['build'], '', true);
+
+        $this->assertBuildSucceeded($result);
+        $package = $path . '/packages/plg_system_foo_free_1.2.3.zip';
+        $this->assertSame('.one{color:red}', trim($this->zipContent($package, 'media/css/one.css')));
+        $this->assertSame('.two{color:blue}', trim($this->zipContent($package, 'media/css/two.css')));
+    }
+
+    public function testMissingLessFileFails()
+    {
+        $this->requireLessc();
+
+        $path = $this->createExtension('Foo', [
+            'alledia' => '<less><file>media/css/missing.less</file></less>',
+        ]);
+
+        $result = $this->runPhing($path, ['pre-build'], '', true);
+
+        $this->assertBuildFailed($result, 'missing.less: Does not exist');
+    }
+
+    public function testInvalidLessFails()
+    {
+        $this->requireLessc();
+
+        $path = $this->createExtension('Foo', [
+            'alledia' => '<less><file>media/css/style.less</file></less>',
+            'files'   => ['src/media/css/style.less' => ".foo { color: \n"],
+        ]);
+
+        $result = $this->runPhing($path, ['build'], '', true);
+
+        $this->assertBuildFailed($result, 'LESS Compile Failed');
+        $this->assertFileDoesNotExist($path . '/packages/plg_system_foo_free_1.2.3.zip');
+    }
+
     /**
      * @return void
      */
     protected function requireSass()
     {
-        $localSass = static::BUILDER_ROOT . '/node_modules/.bin/sass';
+        $this->requireNodeTool('sass');
+    }
 
-        exec('command -v ' . (is_file($localSass) ? 'node' : 'sass'), $output, $exitCode);
+    /**
+     * @return void
+     */
+    protected function requireLessc()
+    {
+        $this->requireNodeTool('lessc');
+    }
+
+    /**
+     * Skip the test when a node.js command is not installed locally or globally
+     *
+     * @param string $command
+     *
+     * @return void
+     */
+    protected function requireNodeTool(string $command)
+    {
+        $local = static::BUILDER_ROOT . '/node_modules/.bin/' . $command;
+
+        exec('command -v ' . (is_file($local) ? 'node' : $command), $output, $exitCode);
         if ($exitCode !== 0) {
-            $this->markTestSkipped('sass is not installed. Run npm install in ShackBuilder');
+            $this->markTestSkipped($command . ' is not installed. Run npm install in ShackBuilder');
         }
     }
 }

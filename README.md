@@ -11,6 +11,7 @@ Common Build Scripts to build Joomlashack extensions.
 * JShrink v1.8.0
 * NodeJS v26
   * sass
+  * less
 
 ## Usage
 Run these commands from the root folder of an extension repo, not from
@@ -47,7 +48,7 @@ you will also be asked whether you are starting a new release cycle
 (`major`, `minor`, `bugfix` or `none` to keep the current base version).
 `custom` lets you type the version number yourself.
 
-If you only want to update any minified files or compile the scss files:
+If you only want to update any minified files or compile the scss/less files:
 ```shell
 phing pre-build
 ```
@@ -140,8 +141,8 @@ composer test
 ```
 
 `composer test:unit` and `composer test:integration` run each half on its
-own. `npm install` adds the sass package used by the SCSS tests. They are
-skipped if sass is not available.
+own. `npm install` adds the sass and less packages used by the SCSS and LESS
+tests. They are skipped if sass or lessc is not available.
 
 ## Installing phing
 There are several ways to install phing depending on your preferences and
@@ -228,6 +229,12 @@ To process SCSS files, the sass node.js package must be installed.
 ```bash
 npm -g install sass
 sass --version
+```
+
+To process LESS files, the less node.js package must be installed.
+```bash
+npm -g install less
+lessc --version
 ``` 
 
 ### Phing properties
@@ -468,6 +475,28 @@ Folder and file paths are all relative to the project source folder.
 |---------|-----|
 |destination|Folder name [**default to same as original**]|
 |style      |nested&#124;expanded&#124;compact&#124;**compressed**|
+
+### Compiling LESS Files
+LESS files can be compiled by inclusion of the `<less>`
+tag under the `<alledia>` tag.
+This [requires lessc](#installing-node-modules) to be installed.
+```xml
+    <alledia>
+        <less destination="folder-name" style="compressed">
+            <file>less-file-name</file>
+        </less>
+    </alledia>
+```
+
+Each file is compiled to a `.css` file with the same name. Files pulled
+in with `@import` don't need their own `<file>` tag.
+Folder and file paths are all relative to the project source folder.
+`<less>` tag accepts the following attributes:
+
+|Attribute|Value|
+|---------|-----|
+|destination|Folder name [**default to same as original**]|
+|style      |expanded&#124;**compressed**|
 
 ### Obsolete items
 Obsolete items will be unistalled or deleted before install any related extension.
