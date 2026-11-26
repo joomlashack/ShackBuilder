@@ -480,6 +480,13 @@ Folder and file paths are all relative to the project source folder.
 LESS files can be compiled by inclusion of the `<less>`
 tag under the `<alledia>` tag.
 This [requires lessc](#installing-node-modules) to be installed.
+
+> **Requires ShackBuilder 5.0.4 or later.** Older versions ignore the
+> `<less>` tag without an error: the build succeeds, but the package
+> holds the `.less` files and no compiled `.css`. Make sure every
+> ShackBuilder copy used to build the extension, including those used
+> by related extensions, is updated before adding `<less>` to a manifest.
+
 ```xml
     <alledia>
         <less destination="folder-name" style="compressed">
