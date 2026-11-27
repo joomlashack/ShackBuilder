@@ -261,8 +261,33 @@ XML,
         $result = $this->runPhing($path, ['pre-build'], '', true);
 
         $this->assertBuildSucceeded($result);
-        $this->assertSame('.foo .bar{color:#336699}', trim($this->readFile($path . '/src/media/css/style.css')));
+        $this->assertSame(
+            ".foo .bar {\n  color: #336699;\n}",
+            trim($this->readFile($path . '/src/media/css/style.css'))
+        );
+        $this->assertSame('.foo .bar{color:#336699}', trim($this->readFile($path . '/src/media/css/style.min.css')));
         $this->assertDirectoryDoesNotExist($path . '/packages');
+    }
+
+    public function testCompressedLessInDestination()
+    {
+        $this->requireLessc();
+
+        $path = $this->createExtension('Foo', [
+            'alledia' => <<<XML
+        <less destination="media/css" style="compressed">
+            <file>less/style.less</file>
+        </less>
+XML,
+            'files'   => ['src/less/style.less' => static::LESS],
+        ]);
+
+        $result = $this->runPhing($path, ['pre-build'], '', true);
+
+        $this->assertBuildSucceeded($result);
+        $this->assertFileExists($path . '/src/media/css/style.css');
+        $this->assertSame('.foo .bar{color:#336699}', trim($this->readFile($path . '/src/media/css/style.min.css')));
+        $this->assertSame(['style.less'], array_values(array_diff(scandir($path . '/src/less'), ['.', '..'])));
     }
 
     public function testLessStyleAndDestination()
@@ -285,6 +310,7 @@ XML,
             ".foo .bar {\n  color: #336699;\n}",
             trim($this->readFile($path . '/src/media/css/style.css'))
         );
+        $this->assertFileDoesNotExist($path . '/src/media/css/style.min.css');
         $this->assertFileDoesNotExist($path . '/src/less/style.css');
     }
 
@@ -310,8 +336,21 @@ XML,
 
         $this->assertBuildSucceeded($result);
         $package = $path . '/packages/plg_system_foo_free_1.2.3.zip';
-        $this->assertSame('.one{color:red}', trim($this->zipContent($package, 'media/css/one.css')));
-        $this->assertSame('.two{color:blue}', trim($this->zipContent($package, 'media/css/two.css')));
+        $this->assertSame(
+            [
+                'foo.xml',
+                'media/css/one.css',
+                'media/css/one.less',
+                'media/css/one.min.css',
+                'media/css/two.css',
+                'media/css/two.less',
+                'media/css/two.min.css',
+                'media/css/vars.less',
+            ],
+            $this->zipEntries($package)
+        );
+        $this->assertSame('.one{color:red}', trim($this->zipContent($package, 'media/css/one.min.css')));
+        $this->assertSame('.two{color:blue}', trim($this->zipContent($package, 'media/css/two.min.css')));
     }
 
     public function testMissingLessFileFails()

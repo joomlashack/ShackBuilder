@@ -495,15 +495,23 @@ This [requires lessc](#installing-node-modules) to be installed.
     </alledia>
 ```
 
-Each file is compiled to a `.css` file with the same name. Files pulled
-in with `@import` don't need their own `<file>` tag.
+Each file is compiled to an uncompressed `.css` file with the same name.
+With `style="compressed"` (the default), a minified `.min.css` file is
+created next to it as well. With `style="expanded"`, only the `.css` file
+is created. For example, `less/style.less` with `destination="media/css"`
+results in:
+
+* media/css/style.css
+* media/css/style.min.css
+
+Files pulled in with `@import` don't need their own `<file>` tag.
 Folder and file paths are all relative to the project source folder.
 `<less>` tag accepts the following attributes:
 
 |Attribute|Value|
 |---------|-----|
 |destination|Folder name [**default to same as original**]|
-|style      |expanded&#124;**compressed**|
+|style      |expanded (`.css` only)&#124;**compressed** (`.css` and `.min.css`)|
 
 ### Obsolete items
 Obsolete items will be unistalled or deleted before install any related extension.

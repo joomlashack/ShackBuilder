@@ -495,8 +495,9 @@ ${less.file.source}: Does not exist
             </else>
         </if>
 
+        <!-- Uncompressed file -->
         <exec executable="lessc" returnProperty="less.result" outputProperty="less.output" escape="true">
-            <arg line="--no-color ${less.options} ${less.file.source} ${less.file.destination}"/>
+            <arg line="--no-color ${less.file.source} ${less.file.destination}"/>
         </exec>
         <if>
             <equals arg1="${less.result}" arg2="0"/>
@@ -511,6 +512,34 @@ ${less.file.source}: Does not exist
 LESS Compile Failed
                 </fail>
             </else>
+        </if>
+
+        <!-- Minified file, next to the uncompressed one -->
+        <if>
+            <equals arg1="${less.compress}" arg2="1"/>
+            <then>
+                <dirname file="${less.file.destination}" property="less.file.folder"/>
+                <basename file="${less.file.destination}" suffix=".css" property="less.file.stem"/>
+                <property name="less.file.minified" value="${less.file.folder}/${less.file.stem}.min.css"/>
+
+                <exec executable="lessc" returnProperty="less.min.result" outputProperty="less.min.output" escape="true">
+                    <arg line="--no-color --compress ${less.file.source} ${less.file.minified}"/>
+                </exec>
+                <if>
+                    <equals arg1="${less.min.result}" arg2="0"/>
+                    <then>
+                        <echo message="${less.file.stem}.min.css [OK]" level="info"/>
+                    </then>
+                    <else>
+                        <echo level="info">-
+                            "${less.file.stem}.min.css [ERROR]${line.separator}${less.min.output}${line.separator}${line.separator}
+                        </echo>
+                        <fail>-
+LESS Compile Failed
+                        </fail>
+                    </else>
+                </if>
+            </then>
         </if>
     </target>
 
@@ -580,16 +609,17 @@ ${less.test}
                         <mkdir dir="${less.destination}"/>
                     </then>
                 </if>
+                <!-- compressed (default) adds a .min.css file, expanded only creates the .css file -->
                 <if>
                     <equals arg1="${manifest.alledia.less.style}" arg2="expanded"/>
                     <then>
-                        <property name="less.options" value=""/>
+                        <property name="less.compress" value="0"/>
                     </then>
                     <else>
-                        <property name="less.options" value="--compress"/>
+                        <property name="less.compress" value="1"/>
                     </else>
                 </if>
-                <!-- inheritall passes less.options and less.destination to the target -->
+                <!-- inheritall passes less.compress and less.destination to the target -->
                 <foreach target="compile-less-file" absparam="less.file.source" param="less.file.base" inheritall="true">
                     <mapper type="glob" from="*.less" to="*.css"/>
                     <filelist dir="${project.source.path}" files="${manifest.alledia.less.file}"/>
