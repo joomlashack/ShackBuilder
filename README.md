@@ -144,6 +144,9 @@ composer test
 own. `npm install` adds the sass and less packages used by the SCSS and LESS
 tests. They are skipped if sass or lessc is not available.
 
+See [DEVELOPMENT.md](DEVELOPMENT.md) for how the builder works inside,
+writing tasks and tests, and releasing ShackBuilder.
+
 ## Installing phing
 There are several ways to install phing depending on your preferences and
 technical skills. We recommend using composer to make management of your
